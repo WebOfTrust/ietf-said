@@ -5,8 +5,8 @@
 Network Working Group                                           S. Smith
 Internet-Draft                                             ProSapien LLC
 Intended status: Standards Track                                N. Smith
-Expires: 24 May 2027                                    EntropyWorks LLC
-                                                        20 November 2026
+Expires: 6 June 2027                                    EntropyWorks LLC
+                                                         3 December 2026
 
 
                    Self-Addressing IDentifier (SAID)
@@ -64,7 +64,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 24 May 2027.
+   This Internet-Draft will expire on 6 June 2027.
 
 Copyright Notice
 
@@ -101,16 +101,17 @@ Table of Contents
      3.3.  Discussion
    4.  SAID Schema Definitions
      4.1.  CDDL
-       4.1.1.  Root said Type
+       4.1.1.  Top-Level said Type
        4.1.2.  URN Representation
        4.1.3.  CBOR Representation
        4.1.4.  JSON Representation
        4.1.5.  CESR Representation
-     4.2.  JSON Schema
-       4.2.1.  Root said Schema
-       4.2.2.  URN Schema
-       4.2.3.  JSON Object Representation Schema
-       4.2.4.  CESR Schema
+     4.2.  ASN.1 DER Representation
+     4.3.  JSON Schema
+       4.3.1.  Root said Schema
+       4.3.2.  URN Schema
+       4.3.3.  JSON Object Representation Schema
+       4.3.4.  CESR Schema
    5.  Realizing SAID-Like Properties with CESR, COSE, and JOSE
      5.1.  CESR Realization
      5.2.  COSE/CBOR Realization
@@ -141,7 +142,7 @@ Table of Contents
    identifier that is also self-referential.  It is included in the
    serialization it identifies.  This document describes the SAID
    derivation and verification process and the supported CESR, CBOR,
-   JSON, and URN representations.
+   JSON, URN, and ASN.1 DER representations.
 
    The urn said is now a registered namespace at IANA [URNSAID].  The
    urn said namespace uses the SAID protocol.
@@ -191,12 +192,13 @@ Table of Contents
 
    The architecture is independent of a particular programming language
    or in-memory data structure.  This document describes SAID
-   representations for CESR, CBOR, JSON, and URN, with CDDL and JSON
-   Schema definitions where applicable.  Application profiles select the
-   schema for the data object and the deterministic serialization
-   profile.  The Python mappings and particular digest, serialization,
-   or envelope choices in the examples illustrate possible realizations;
-   they are not prerequisites for implementing the architecture.
+   representations for CESR, CBOR, JSON, URN, and ASN.1 DER, with CDDL,
+   JSON Schema, and ASN.1 definitions where applicable.  Application
+   profiles select the schema for the data object and the deterministic
+   serialization profile.  The Python mappings and particular digest,
+   serialization, or envelope choices in the examples illustrate
+   possible realizations; they are not prerequisites for implementing
+   the architecture.
 
 2.2.  Integrity Principle
 
@@ -518,12 +520,13 @@ Table of Contents
 4.  SAID Schema Definitions
 
    This section defines the syntax of the supported SAID values.  The
-   CDDL fragments define the said type for CESR, CBOR, JSON, and URN
-   representations.  The JSON Schema fragments define SAID values
-   represented as JSON, including CESR strings and URNs.  CBOR
-   representations rely exclusively on the CDDL schema expression.
-   These schemas define SAID values, not the application data objects
-   that contain them.
+   CDDL fragments define the said type for CESR, CBOR, JSON, URN, and
+   DER representations.  The JSON Schema fragments define SAID values
+   represented as JSON, including CESR strings and URNs.  The ASN.1
+   module defines SAID values encoded using DER.  The CDDL schema
+   describes CBOR values; a DER value carried in a byte string also
+   requires ASN.1 validation.  These schemas define SAID values, not the
+   application data objects that contain them.
 
    An application profile that requires a detached payload to carry a
    self-referential SAID MUST specify the location and representation of
@@ -534,13 +537,13 @@ Table of Contents
 4.1.  CDDL
 
    The CDDL fragments below collectively define the top-level said type.
-   The root fragment declares the type and its representation
+   The top-level fragment declares the type and its representation
    alternatives; the following fragments define those alternatives in
    the order used to assemble the schema.
 
-4.1.1.  Root said Type
+4.1.1.  Top-Level said Type
 
-   The root fragment defines said as an extensible choice over the
+   The top-level fragment defines said as an extensible choice over the
    supported representations.
 
    ; The shared type is extended by the supported representation profiles.
@@ -561,19 +564,26 @@ Table of Contents
 
 4.1.3.  CBOR Representation
 
-   The CBOR representation is either a CESR value or an array containing
-   an integer hash algorithm identifier and a byte-string digest.
+   The CBOR representation is a CESR value, an array containing an
+   integer hash algorithm identifier and a byte-string digest, or a byte
+   string containing a DER-encoded ASN.1 SAID.  The CDDL byte-string
+   rule does not validate the encoded ASN.1 value; the DER contents
+   require separate validation.
 
-   ; CBOR can carry a CESR representation or an algorithm/digest tuple.
+   ; CBOR can carry a CESR representation, an algorithm/digest tuple, or DER.
    said-cbor = $said-cbor
    $said-cbor /= said-cesr
    $said-cbor /= said-alg-digest
+   $said-cbor /= said-der
 
    ; hash-alg-id is from the IANA Named Information Hash Algorithm Registry.
    said-alg-digest = [
      hash-alg-id: int
      hash-value: bstr
    ]
+
+   ; DER encoding of the ASN.1 SAID type; validate the contents separately.
+   said-der = bstr
 
 4.1.4.  JSON Representation
 
@@ -618,7 +628,57 @@ Table of Contents
    $said-cesr-512 /= "0G" .cat said-cesr-512-text ; SHA2-512
    said-cesr-512-text = (tstr .size 86) .regexp "[A-Za-z0-9_-]+"
 
-4.2.  JSON Schema
+4.2.  ASN.1 DER Representation
+
+   The following ASN.1 [X680] module defines two alternatives for a SAID
+   encoded using DER [X690].  The algDigest alternative contains an
+   object identifier for the hash algorithm and its raw digest.  The
+   cesr alternative contains a CESR SAID in textual form.  The
+   alternatives use distinct ASN.1 tags and are distinguishable when
+   decoding the DER value.
+
+   SAID-Module DEFINITIONS ::=
+   BEGIN
+
+   SAID ::= CHOICE {
+       algDigest SEQUENCE {
+           hashAlgorithm OBJECT IDENTIFIER,
+           digest        OCTET STRING
+       },
+       cesr IA5String
+   }
+
+   END
+
+   An application profile MUST specify the permitted alternatives, hash
+   algorithms and their object identifiers, and the required digest
+   lengths.  It MUST specify how object identifiers correspond to any
+   hash identifiers used in other representations.  For example, the
+   object identifier for SHA-256 is 2.16.840.1.101.3.4.2.1.  The cesr
+   alternative MUST contain a valid CESR SAID using a permitted
+   algorithm.  Implementations MUST reject unsupported algorithms,
+   incorrect digest lengths, invalid CESR values, and encodings that are
+   not valid DER for the SAID type.
+
+   When DER is carried in CBOR, the containing field or application
+   profile identifies the byte string as a DER SAID.  The said-der CDDL
+   rule names that representation but does not signal it on the wire or
+   invoke a DER decoder.  If the context does not distinguish it from
+   other byte strings, the profile MUST provide a discriminator.  A CBOR
+   tag is one possible discriminator, but this document does not assign
+   one.
+
+   For a PKIX certificate extension, an application profile can identify
+   the extension by an object identifier and specify that the
+   extension's extnValue contains the DER encoding of the ASN.1 SAID.
+   This document does not assign a certificate extension object
+   identifier or define its criticality.  The profile MUST also define
+   the location of the SAID, the placeholder and serialization used for
+   derivation, and how to handle any certificate signature dependency.
+   Decoding and validating a SAID representation does not by itself
+   verify its self-referential binding.
+
+4.3.  JSON Schema
 
    The JSON Schema fragments below collectively define a schema for
    JSON-encoded SAID values.  The root schema provides the said entry
@@ -626,7 +686,7 @@ Table of Contents
    CESR representations.  The fragments are combined by adding their
    definitions to the root schema's definitions object.
 
-4.2.1.  Root said Schema
+4.3.1.  Root said Schema
 
    The root schema selects either a JSON representation or a URN
    representation.
@@ -653,7 +713,7 @@ Table of Contents
      }
    }
 
-4.2.2.  URN Schema
+4.3.2.  URN Schema
 
    The URN schema restricts a string to the urn:cesr:said: prefix
    followed by a valid CESR value.
@@ -668,7 +728,7 @@ Table of Contents
      }
    }
 
-4.2.3.  JSON Object Representation Schema
+4.3.3.  JSON Object Representation Schema
 
    The JSON schema accepts a CESR string or an object containing a hash
    algorithm identifier and a base64url digest string.
@@ -707,7 +767,7 @@ Table of Contents
      }
    }
 
-4.2.4.  CESR Schema
+4.3.4.  CESR Schema
 
    The CESR schema restricts strings to the supported derivation codes
    and digest-text lengths.
@@ -1087,6 +1147,10 @@ Table of Contents
    [RFC8949]  Bormann and P Hoffman, C., "Concise Binary Object
               Representation (CBOR)", RFC 8949 , December 2020,
               <https://www.rfc-editor.org/rfc/rfc8949>.
+
+   [X680]     ITU-T, "Abstract Syntax Notation One (ASN.1):
+              Specification of basic notation", Recommendation X.680 ,
+              February 2021, <https://www.itu.int/rec/T-REC-X.680>.
 
    [X690]     ITU-T, "ASN.1 encoding rules: Specification of Basic
               Encoding Rules (BER), Canonical Encoding Rules (CER) and
