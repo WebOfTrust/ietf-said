@@ -2,11 +2,11 @@
 
 
 
-TODO Working Group                                              S. Smith
+Network Working Group                                           S. Smith
 Internet-Draft                                             ProSapien LLC
 Intended status: Standards Track                                N. Smith
-Expires: 23 May 2027                                    EntropyWorks LLC
-                                                        19 November 2026
+Expires: 6 June 2027                                    EntropyWorks LLC
+                                                         3 December 2026
 
 
                    Self-Addressing IDentifier (SAID)
@@ -64,7 +64,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 23 May 2027.
+   This Internet-Draft will expire on 6 June 2027.
 
 Copyright Notice
 
@@ -162,7 +162,7 @@ Table of Contents
    specifies how to encode and decode the data object so both endpoints
    reproduce the same bytes.
 
-          Producer                       Consumer
+          Producer                          Consumer
 
    +-----------------------+
    | 1. Render             |
@@ -173,19 +173,19 @@ Table of Contents
    | 3. Validate object    |
    |    against schema     |
    | 4. Encode object      |
-   |    in wire format     |      +-----------------------+
-   | 5. Send object        |wire->| 6. Receive data       |
-   +-----------------------+      |    object from wire   |
-                                  | 7. Decode object      |
-                                  |    using profile      |
-                                  | 8. Validate object    |
-                                  |    against schema     |
-                                  | 9. Verify object      |
-                                  |    integrity using    |
-                                  |    embedded SAID      |
-                                  | 10. Hand off object   |
-                                  |     to application    |
-                                  +-----------------------+
+   |    in wire format     |         +-----------------------+
+   | 5. Send object        |--wire-->| 6. Receive data       |
+   +-----------------------+         |    object from wire   |
+                                     | 7. Decode object      |
+                                     |    using profile      |
+                                     | 8. Validate object    |
+                                     |    against schema     |
+                                     | 9. Verify object      |
+                                     |    integrity using    |
+                                     |    embedded SAID      |
+                                     | 10. Hand off object   |
+                                     |     to application    |
+                                     +-----------------------+
 
 2.1.  Technology Scope
 
