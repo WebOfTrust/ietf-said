@@ -21,8 +21,8 @@ jobs:
       id: cache-setup
       run: |
         mkdir -p "$HOME"/.cache/xml2rfc
-        echo "::set-output name=path::$HOME/.cache/xml2rfc"
-        date -u "+::set-output name=date::%FT%T"
+        echo "path=$HOME/.cache/xml2rfc" >> "$GITHUB_OUTPUT"
+        echo "date=$(date -u +%FT%T)" >> "$GITHUB_OUTPUT"
 
     - name: "Cache References"
       uses: actions/cache@v4
@@ -30,9 +30,9 @@ jobs:
         path: |
           ${{ steps.cache-setup.outputs.path }}
           .targets.mk
-        key: refcache-${{ steps.date.outputs.date }}
+        key: refcache-${{ steps.cache-setup.outputs.date }}
         restore-keys: |
-          refcache-${{ steps.date.outputs.date }}
+          refcache-${{ steps.cache-setup.outputs.date }}
           refcache-
 
     - name: "Build Drafts"
@@ -48,4 +48,5 @@ jobs:
     - name: "Archive Submitted Drafts"
       uses: actions/upload-artifact@v4
       with:
-        path: "draft-*-[0-9][0-9].xml"
+        path: "versioned/draft-*-[0-9][0-9].xml"
+        if-no-files-found: error
