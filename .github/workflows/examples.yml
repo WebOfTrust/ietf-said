@@ -1,0 +1,42 @@
+name: Check SAID examples
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.2"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsodium-dev openssl
+          gem install cbor-diag -v 0.9.7 --no-document
+          gem install cddl -v 0.12.14 --no-document
+          python -m pip install jsonschema
+
+      - name: Install CESR tools
+        run: make tools
+
+      - name: Generate and verify examples
+        run: make -C examples check PYTHON=python

@@ -4,10 +4,10 @@ $said /= said-cbor
 $said /= said-json
 $said /= said-cesr
 $said /= said-urn
-; The URN representation is a CESR digest prefixed with "urn:cesr:said:".
+; The URN representation is a CESR digest prefixed with "urn:said:".
 ; The URN payload is the CESR text defined by said-cesr.
 said-urn = $said-urn
-$said-urn /= "urn:cesr:said:" .cat said-cesr
+$said-urn /= "urn:said:" .cat said-cesr
 ; CBOR can carry a CESR representation or an algorithm/digest tuple.
 said-cbor = $said-cbor
 $said-cbor /= said-cesr
@@ -23,10 +23,10 @@ said-json = $said-json
 $said-json /= said-cesr
 $said-json /= said-json-alg-digest
 
-; JSON uses a hash-algorithm name and an unpadded base64url digest.
+; JSON uses a hash-algorithm name and a canonical unpadded base64url digest.
 said-json-alg-digest = {
   hash-alg-id: tstr
-  hash-value: tstr .regexp "[A-Za-z0-9_-]+"
+  hash-value: tstr .regexp "(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])|(?:[A-Za-z0-9_-]{4})+"
 }
 ; CESR text is a digest-algorithm code followed by encoded digest text.
 said-cesr = $said-cesr

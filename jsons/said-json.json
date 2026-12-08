@@ -12,7 +12,7 @@
       ]
     },
     "said-json-alg-digest": {
-      "$comment": "The digest is unpadded base64url text.",
+      "$comment": "The digest is canonical unpadded base64url text.",
       "type": "object",
       "properties": {
         "hash-alg-id": {
@@ -20,7 +20,7 @@
         },
         "hash-value": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9_-]+$"
+          "pattern": "^(?:(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])|(?:[A-Za-z0-9_-]{4})+)(?![\\s\\S])"
         }
       },
       "required": [

@@ -2,7 +2,7 @@
 
 include frags.mk
 
-SAID_AUTOGEN := said-autogen.cddl
+SAID_AUTOGEN := ../examples/autogen-said.cddl
 SAID_EXPORT := ../exports/said.cddl
 
 .PHONY: stream clean

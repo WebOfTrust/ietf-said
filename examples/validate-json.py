@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import re
 import sys
@@ -32,12 +33,10 @@ def validate_shared_digest() -> None:
     )
     if sha256_instance != sha256_cesr or not sha256_cesr.startswith("I"):
         raise SystemExit("SHA-256 CESR wire value and JSON instance differ")
-    if sha256_json != {"hash-alg-id": "sha-256", "hash-value": sha256_cesr[1:]}:
-        raise SystemExit("SHA-256 JSON digest object and CESR digest differ")
-
-    digest = base64.urlsafe_b64decode(sha256_cesr[1:] + "=")
-    if digest.hex() != match.group(1):
-        raise SystemExit("SHA-256 CBOR tuple and CESR digests differ")
+    sha256_digest = bytes.fromhex(match.group(1))
+    sha256_b64url = base64.urlsafe_b64encode(sha256_digest).decode("ascii").rstrip("=")
+    if sha256_json != {"hash-alg-id": "sha-256", "hash-value": sha256_b64url}:
+        raise SystemExit("SHA-256 JSON digest object and CBOR tuple differ")
 
     blake2b_cesr = (ROOT / "cesr" / "said-blake2b-512.cesr").read_text(
         encoding="utf-8"
@@ -52,18 +51,15 @@ def validate_shared_digest() -> None:
     )
     if blake2b_instance != blake2b_cesr or not blake2b_cesr.startswith("0E"):
         raise SystemExit("BLAKE2b-512 CESR wire value and JSON instance differ")
+    blake2b_digest = hashlib.blake2b(
+        (ROOT / "common" / "preimage.data").read_bytes()
+    ).digest()
+    blake2b_b64url = base64.urlsafe_b64encode(blake2b_digest).decode("ascii").rstrip("=")
     if blake2b_json != {
         "hash-alg-id": "blake2b-512",
-        "hash-value": blake2b_cesr[2:],
+        "hash-value": blake2b_b64url,
     }:
-        raise SystemExit("BLAKE2b-512 JSON digest object and CESR digest differ")
-
-    blake2b_diagnostic = (
-        ROOT / "cbor" / "said-cbor-blake2b-512-cesr.diag"
-    ).read_text(encoding="utf-8").strip()
-    diagnostic_value, separator, _ = blake2b_diagnostic.partition(" /")
-    if not separator or json.loads(diagnostic_value) != blake2b_cesr:
-        raise SystemExit("BLAKE2b-512 CBOR CESR value and CESR digest differ")
+        raise SystemExit("BLAKE2b-512 JSON digest object and preimage differ")
 
     for name, cesr in (
         ("said-urn-sha-256", sha256_cesr),
@@ -73,7 +69,7 @@ def validate_shared_digest() -> None:
         instance = json.loads(
             (ROOT / "urn" / f"{name}.json").read_text(encoding="utf-8")
         )
-        if urn != f"urn:cesr:said:{cesr}" or instance != urn:
+        if urn != f"urn:said:{cesr}" or instance != urn:
             raise SystemExit(f"{name} URN does not match its CESR value")
 
 

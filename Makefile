@@ -1,5 +1,6 @@
 LIBDIR := lib
 include $(LIBDIR)/main.mk
+include tools.mk
 
 $(LIBDIR)/main.mk:
 ifneq (,$(shell grep "path *= *$(LIBDIR)" .gitmodules 2>/dev/null))

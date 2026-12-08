@@ -6,13 +6,91 @@ subfolder contains its examples. They generate representations of digest-based
 SAID values from the synthetic cleartext in [common/preimage.data](common/preimage.data).
 These examples test digest representations, not the self-referential SAID
 derivation procedure. The [URN examples](urn/) show CESR SAIDs in the
-`urn:cesr:said:` namespace; URN is an identifier form, not a fourth wire format.
+`urn:said:` namespace; URN is an identifier form, not a fourth wire format.
+
+Temporary schema intermediates are written as `autogen-*` files in this
+directory and ignored by Git. Published schema exports remain in `exports/`;
+the example files remain in their respective format directories.
+
+## JSON algorithm/digest examples
+
+[SHA-256](json/said-json-alg-digest.json) and
+[BLAKE2b-512](json/said-json-blake2b-512-alg-digest.json) are JSON objects
+containing an algorithm name and the digest as ordinary unpadded base64url.
+Neither object embeds a CESR derivation code. The generator passes each object
+to `json2cesr --said-json`, which selects the corresponding CESR code and
+encodes the digest as a CESR primitive.
+
+The schemas require canonical, nonempty, unpadded base64url in `hash-value`,
+but do not constrain the digest length based on the algorithm name. CESR text
+can also be valid base64url, so this syntax check alone cannot determine
+whether the decoded bytes are the intended digest.
+
+The separate `*-text.json` files in [cesr/](cesr/) are JSON string instances
+containing the resulting CESR values, used to exercise the schema's CESR-text
+alternative. They are not the algorithm/digest inputs to `json2cesr`.
+
+The `said-cesr` schema also accepts BLAKE3-256 (`E`) and BLAKE3-512 (`0D`)
+primitives. Tests exercise both encodings with fixed digest vectors.
+BLAKE3 is not currently listed in the Named Information hash registry; the draft
+requests its registration and numeric IDs for both BLAKE3 and existing BLAKE2
+entries. CESR support does not itself assign Named Information identifiers.
+
+## Setup and checks
+
+Install `uv`, Python 3.14, `libsodium`, and the Ruby `cddl` executable first,
+then run `make tools` from the repository root. This installs
+`schema-tools[cesr]` from commit
+`77c703e6318c8a500cd5543d7d4a052440ebae12` (release `v0.1.0a1`) into the dedicated
+`.tools/schema-tools` environment; it does not install into an activated venv.
+An existing environment without the repository's marker, or with an
+incompatible Python version, is not modified.
+The commit is pinned, but its transitive dependencies are not locked here.
+On macOS, `brew install libsodium` provides the library; the Makefiles use
+its Homebrew path when available. Elsewhere, ensure libsodium is discoverable.
+Install `cddl` separately, for example with `gem install cddl -v 0.12.14`.
+
+The examples also require OpenSSL, the `cddl` command, `diag2cbor.rb`,
+`cbor2pretty.rb`, and `jsonschema` for the Python selected by `PYTHON`
+(default `python3`).
+
+Run `make -C examples check` to generate the artifacts, test both CESR digests,
+and validate the JSON and CBOR examples. `make -C examples verify-cesr` checks
+the existing files without regenerating them: it runs `cesr2pretty` on each
+wire file, compares the results of `json2cesr --said-json --schema ... --rule
+said-cesr` to the wire values, and checks their digests and representations
+against fixed vectors.
+Run `make -C examples inspect-cesr` to show the inspection output. The isolated
+environment provides `json2cesr` and `cesr2pretty` in `.tools/schema-tools/bin`;
+when calling them directly on macOS, set `DYLD_LIBRARY_PATH` to the libsodium
+library directory if needed.
+
+The generator writes each JSON algorithm/digest object, then invokes `json2cesr`
+in `--said-json` mode with the local CDDL export and the `said-cesr` rule.
+For example, from the repository root after `make tools` and
+`make -C examples schemas`:
+
+```sh
+.tools/schema-tools/bin/json2cesr examples/json/said-json-alg-digest.json \
+  --said-json --schema exports/said.cddl --rule said-cesr --output output.cesr
+```
+
+The command emits a CESR primitive without a newline. The generator adds one
+newline to the checked-in `.cesr` files as a file convention; that newline is
+not part of the CESR primitive.
+
+The converter checks that its output is a single CESR primitive and validates
+its encoded text as a JSON string against CDDL; this is not native CESR CDDL
+validation. The `said-cesr` text rule alone can accept invalid padding and does
+not prove the digest matches its preimage. Fixed-vector tests check those
+properties separately. `cesr2pretty` is an inspector, not a CDDL validator.
+Both tools use keripy and are not independent CESR implementations.
 
 ## URN examples
 
 [said-urn-sha-256.urn](urn/said-urn-sha-256.urn) and
 [said-urn-blake2b-512.urn](urn/said-urn-blake2b-512.urn) prefix the SHA-256 and
-BLAKE2b-512 CESR values with `urn:cesr:said:`. Their `.json` companions are
+BLAKE2b-512 CESR values with `urn:said:`. Their `.json` companions are
 JSON string instances used for schema validation.
 
 ## CBOR representation examples
@@ -29,24 +107,12 @@ notation for a two-element array:
 - The byte string is the raw 32-byte SHA-256 digest of
   [common/preimage.data](common/preimage.data).
 
-It tests the `said-alg-digest` alternative in `said-cbor`.
+It tests the `said-alg-digest` alternative in `said-cbor`. There is no
+BLAKE2b-512 CBOR tuple example yet because its numeric IANA ID is not assigned.
+The draft also includes a self-referential CBOR object example with an embedded
+algorithm/digest tuple.
 
-### CESR text
-
-[said-cbor-cesr.diag](cbor/said-cbor-cesr.diag) is diagnostic notation for a
-CBOR text string containing the CESR-encoded SHA-256 digest. It tests the
-`said-cesr` alternative in `said-cbor`.
-
-### BLAKE2b-512
-
-[said-cbor-blake2b-512-cesr.diag](cbor/said-cbor-blake2b-512-cesr.diag)
-tests a CBOR text string containing a BLAKE2b-512 CESR value. Its `0E`
-derivation code is followed by 86 base64url characters. The JSON digest-object
-example uses the algorithm name `blake2b-512`; no numeric IANA hash-algorithm
-ID is assigned for a CBOR tuple example.
-
-Run `make -C examples check` to generate the wire-format artifacts and validate
-them against the CDDL and JSON Schema definitions. The CBOR diagnostics are
-converted to CBOR and validated against a CDDL root that selects `said-cbor`.
+The CBOR diagnostics are converted to CBOR and validated against a CDDL root
+that selects `said-cbor`.
 Each CBOR output also gets a `.pretty` companion from `cbor2pretty.rb` for
 inspection; schema validation is performed against the binary `.cbor` file.

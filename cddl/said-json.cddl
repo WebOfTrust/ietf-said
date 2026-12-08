@@ -3,8 +3,8 @@ said-json = $said-json
 $said-json /= said-cesr
 $said-json /= said-json-alg-digest
 
-; JSON uses a hash-algorithm name and an unpadded base64url digest.
+; JSON uses a hash-algorithm name and a canonical unpadded base64url digest.
 said-json-alg-digest = {
   hash-alg-id: tstr
-  hash-value: tstr .regexp "[A-Za-z0-9_-]+"
+  hash-value: tstr .regexp "(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-][AQgw]|[A-Za-z0-9_-]{2}[AEIMQUYcgkosw048])|(?:[A-Za-z0-9_-]{4})+"
 }

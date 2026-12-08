@@ -22,6 +22,9 @@ author:
     email: entropyworks@outlook.com
 
 normative:
+  RFC6920:
+  RFC7693:
+  BLAKE3: I-D.aumasson-blake3-00
   X690:
     target: https://www.itu.int/rec/T-REC-X.690
     title: "ASN.1 encoding rules: Specification of Basic Encoding Rules (BER), Canonical Encoding Rules (CER) and Distinguished Encoding Rules (DER)"
@@ -515,7 +518,9 @@ The root fragment defines `said` as an extensible choice over the supported repr
 
 ### URN Representation
 
-The URN representation prefixes a CESR value with `urn:cesr:said:`.
+The URN representation prefixes a CESR value with `urn:said:`, as specified by [URNSAID].
+The `.cat` operator concatenates the prefix with the CESR text value;
+quotation marks used to represent text strings are not part of the resulting URN.
 
 ~~~ cddl
 {::include cddl/said-urn.cddl}
@@ -525,6 +530,8 @@ The URN representation prefixes a CESR value with `urn:cesr:said:`.
 
 The CBOR representation is either a CESR value or an array containing an integer hash algorithm identifier
 and a byte-string digest.
+In the algorithm/digest array, the identifier MUST be a numeric suite ID from the
+Named Information Hash Algorithm Registry defined by [RFC6920].
 
 ~~~ cddl
 {::include cddl/said-cbor.cddl}
@@ -533,7 +540,11 @@ and a byte-string digest.
 ### JSON Representation
 
 The JSON representation is either a CESR value or an object containing a textual hash algorithm identifier
-and an unpadded base64url digest.
+and a canonical unpadded base64url digest.
+In the algorithm/digest object, the algorithm identifier MUST be a hash name string from the
+Named Information Hash Algorithm Registry defined by [RFC6920].
+The schema checks the encoding syntax, not the digest length or the relationship
+between the digest bytes and the named algorithm, or whether the name is registered.
 
 ~~~ cddl
 {::include cddl/said-json.cddl}
@@ -541,7 +552,8 @@ and an unpadded base64url digest.
 
 ### CESR Representation
 
-The CESR representation combines a derivation code with base64url-encoded digest text.
+The CESR representation encodes a digest with its derivation code using the CESR
+qualified-material encoding, including its padding rules.
 The schema defines codes and digest-text lengths for 256-bit and 512-bit digest values.
 
 ~~~ cddl
@@ -565,7 +577,8 @@ The root schema selects either a JSON representation or a URN representation.
 
 ### URN Schema
 
-The URN schema restricts a string to the `urn:cesr:said:` prefix followed by a valid CESR value.
+The URN schema checks for the `urn:said:` prefix followed by CESR-shaped text.
+It does not by itself validate CESR padding or the digest's relationship to its preimage.
 
 ~~~ json
 {::include jsons/said-urn.json}
@@ -643,16 +656,16 @@ The following examples show an application-specific data object and an illustrat
 
 ### CDDL and CBOR Data Object Example
 
-The ordered-mapping example in Section 3.2.3 is represented here as a `CBOR` data object.
+The following `CBOR` data object uses the application values from the ordered-mapping example in Section 3.2.3.
 This example's deterministic serialization profile preserves the application-defined map order shown below;
 it does not use the core deterministic map-key ordering rules in [RFC8949].
-The inline `CDDL` defines the required `said` and `schema` fields and an extension point for application-defined fields.
+It omits that example's `schema` field because the referenced JSON Schema describes CESR strings, not CBOR tuples.
+The inline `CDDL` defines the required `said` field and an extension point for application-defined fields.
 The Sue Smith example extends it with `first`, `last`, and `role`.
 
 ~~~ cddl
 said-example = {
-  "said"   => said-cesr,
-  "schema" => said-cesr,
+  "said"   => said-alg-digest,
   * $$said-example-map-extension
 }
 
@@ -663,13 +676,14 @@ $$said-example-map-extension //= (
 )
 ~~~
 
-The placeholder form used for derivation replaces the `said` value with 44 `#` characters.
-This intermediate form is not a valid `said-example`, because the placeholder is not a CESR `SAID`.
+For this example, the placeholder retains the Named Information SHA-256 identifier `1`
+and replaces the digest with 32 zero bytes.
+Although it has the required tuple shape, the placeholder is not a verified `SAID`.
 
 ~~~ cbor-diag
 {
-  "said": "############################################",
-  "schema": "IH3Nj8qCy--8DKS8e1h9sb69OTNYCKM1iRF3OvTzRimY",
+  "said": [1, h'00000000000000000000000000000000
+                  00000000000000000000000000000000'],
   "first": "Sue",
   "last": "Smith",
   "role": "Founder"
@@ -679,59 +693,62 @@ This intermediate form is not a valid `said-example`, because the placeholder is
 Encoding this data object with the example's ordered-map `CBOR` profile and computing `SHA-256` produces:
 
 ~~~
-0e83f2c5a0a41215979410a1e4d7981b8fc0b338d073190609c5f6c813496ab3
+38d99bf6bc3362255ab58557d471677f3ce58e28d72449192bd5feeb0b41cb0c
 ~~~
 
-Encoding the digest with the `CESR` derivation code for `SHA-256` produces the embedded `SAID`:
-
-~~~
-IDoPyxaCkEhWXlBCh5NeYG4_AszjQcxkGCcX2yBNJarM
-~~~
-
-The final data object replaces the placeholder with that `SAID`:
+The final data object replaces the placeholder digest with those bytes:
 
 ~~~ cbor-diag
 {
-  "said": "IDoPyxaCkEhWXlBCh5NeYG4_AszjQcxkGCcX2yBNJarM",
-  "schema": "IH3Nj8qCy--8DKS8e1h9sb69OTNYCKM1iRF3OvTzRimY",
+  "said": [1, h'38d99bf6bc3362255ab58557d471677f
+                  3ce58e28d72449192bd5feeb0b41cb0c'],
   "first": "Sue",
   "last": "Smith",
   "role": "Founder"
 }
 ~~~
 
-The final data object conforms to `said-example`, and its `said` value conforms to `said-cesr`.
-To verify the `SAID`, validate the data object, replace its `said` value with the same 44-character placeholder,
+The final data object conforms to `said-example`, and its `said` value conforms to `said-alg-digest`.
+To verify the `SAID`, validate the data object, replace its digest with 32 zero bytes,
 encode the resulting map using the same ordered-map `CBOR` profile,
-recompute the `SHA-256` digest, and compare the resulting CESR value with the embedded `SAID`.
+recompute the `SHA-256` digest, and compare it with the embedded digest.
 
 ### COSE_Sign1 Envelope Structure
 
-The following illustrative `CDDL` describes a `COSE_Sign1` envelope whose byte-string payload contains a CBOR-encoded `SAID`.
+The following illustrative `CDDL` describes a `COSE_Sign1` hash envelope whose payload is the
+raw `SHA-256` digest of the final CBOR data object above.
 
 ~~~ cddl
 COSE_Sign1 = #6.18([
   protected   : bstr .cbor protected-header,
   unprotected : {},
-  payload     : bstr .cbor said,
+  payload     : bstr .size 32,
   signature   : bstr
 ])
 
 protected-header = {
   ; COSE signature algorithm identifier
   1   => int,
-  ; Hash algorithm used to produce the payload SAID
-  258 => int,
+  ; COSE SHA-256 hash algorithm identifier
+  258 => -16,
   ; Content type of the detached preimage
   259 => "application/cbor"
 }
 ~~~
 
 Protected-header parameter 1 identifies the `COSE` signature algorithm,
-parameter 258 identifies the hash algorithm used to produce the payload `SAID`,
+parameter 258 identifies the hash algorithm used to produce the payload digest,
 and parameter 259 identifies the preimage content type.
-The envelope payload contains the `CBOR` encoding of the `SAID` for `said-example`.
-That `SAID` is computed from the deterministic `CBOR` encoding of its placeholder form.
+For the final data object above, the envelope payload is:
+
+~~~
+a18d061ef92cc423f5a0fb67c29857a9f89bde68304fe16b37f81432e5e2e77b
+~~~
+
+This digest covers the final data object, including its embedded `SAID`;
+it differs from the embedded digest, which covers the placeholder form.
+The `COSE` algorithm identifier `-16` and the Named Information identifier `1`
+both identify `SHA-256` in their respective registries.
 Any `COSE` protection is validated according to the application profile.
 
 ## JOSE/JSON Realization
@@ -841,7 +858,31 @@ The `COSE_Sign1` example in this document is illustrative and does not make use 
 
 # IANA Considerations
 
-This document has no IANA actions.
+## Named Information Hash Algorithm Registry
+
+IANA is requested to assign numeric suite IDs to the following existing entries
+in the Named Information Hash Algorithm Registry defined by [RFC6920].
+The names, value lengths, references, and status of these entries remain unchanged.
+
+| ID | Hash Name String | Value Length | Reference | Status |
+|:---|:-----------------|:-------------|:----------|:-------|
+| TBD1 | blake2s-256 | 256 bits | [RFC7693] | current |
+| TBD2 | blake2b-256 | 256 bits | [RFC7693] | current |
+| TBD3 | blake2b-512 | 512 bits | [RFC7693] | current |
+
+IANA is also requested to add the following entries to the same registry:
+
+| ID | Hash Name String | Value Length | Reference | Status |
+|:---|:-----------------|:-------------|:----------|:-------|
+| TBD4 | blake3-256 | 256 bits | [BLAKE3], this document | current |
+| TBD5 | blake3-512 | 512 bits | [BLAKE3], this document | current |
+
+The BLAKE3 entries use unkeyed BLAKE3 [BLAKE3], with the first 32 or 64 bytes
+of its extendable output, respectively.
+The requested suite IDs are distinct, unassigned values to be allocated by IANA
+under the Expert Review procedure in [RFC6920]; the TBD labels are not assigned IDs.
+These assignments enable numeric identification of the algorithms in the CBOR
+algorithm/digest representation. The JSON representation uses the hash name strings.
 
 # Appendix: Embedding SAIDs in URLs
 
