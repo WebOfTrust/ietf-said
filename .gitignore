@@ -14,5 +14,6 @@ draft-ssmith-said.xml
 lib
 report.xml
 examples/autogen-*
+/versioned/
 venv/
 /.tools/
