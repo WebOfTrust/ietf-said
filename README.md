@@ -17,6 +17,9 @@ CDDL and JSON Schema are published separately as GitHub release assets:
 The [export guidelines](docs/EXPORT_GUIDELINES.md) describe version pairing,
 pinned download URLs, and an example Makefile for downstream projects.
 
+For the isolated CESR tools setup and example checks, see the
+[examples README](examples/README.md).
+
 
 ## Contributing
 

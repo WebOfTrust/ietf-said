@@ -2,7 +2,7 @@
 
 include frags.mk
 
-SAID_JSON_AUTOGEN := said-autogen.schema.json
+SAID_JSON_AUTOGEN := ../examples/autogen-said.schema.json
 SAID_JSON_EXPORT := ../exports/said.schema.json
 PYTHON ?= python3
 
