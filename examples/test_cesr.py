@@ -237,6 +237,60 @@ class CesrDigestExamplesTest(unittest.TestCase):
                 self.assertEqual(converted.returncode, 0, converted.stderr)
                 self.assertEqual(converted.stdout, cesr)
 
+    def test_said_json_requires_algorithm_digest_object(self):
+        schema = json.loads((ROOT.parent / "exports" / "said.schema.json").read_text())
+        json_rule_schema = {**schema, "allOf": [{"$ref": "#/definitions/said-json"}]}
+        validator = Draft7Validator(json_rule_schema)
+        root_validator = Draft7Validator(schema)
+        examples = (
+            (json.loads((ROOT / "json" / "said-json-alg-digest.json").read_text()), True),
+            ("IO3qr_Pxd0rSiIZzdwxtZAl-ORvDYtfW-zSYLd8O_RjL", False),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            schema_path = Path(tmp) / "said-json.cddl"
+            instance_path = Path(tmp) / "instance.json"
+            schema_path.write_text(
+                "example = said-json\n"
+                + (ROOT.parent / "exports" / "said.cddl").read_text(),
+                encoding="utf-8",
+            )
+            for value, expected in examples:
+                with self.subTest(value=value):
+                    instance_path.write_text(json.dumps(value), encoding="utf-8")
+                    result = subprocess.run(
+                        shlex.split(os.environ.get("CDDL", "cddl"))
+                        + [schema_path, "validate", instance_path],
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode == 0, expected, result.stderr)
+                    self.assertEqual(validator.is_valid(value), expected)
+                    self.assertTrue(root_validator.is_valid(value))
+
+    def test_said_cbor_requires_algorithm_digest_tuple(self):
+        examples = (
+            (ROOT / "cbor" / "said-cbor-alg-digest.diag", True),
+            ('"IO3qr_Pxd0rSiIZzdwxtZAl-ORvDYtfW-zSYLd8O_RjL"', False),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            diagnostic_path = Path(tmp) / "example.diag"
+            for value, expected in examples:
+                with self.subTest(value=value):
+                    if isinstance(value, Path):
+                        diagnostic_path.write_bytes(value.read_bytes())
+                    else:
+                        diagnostic_path.write_text(value, encoding="utf-8")
+                    result = subprocess.run(
+                        [
+                            BIN / "diag2cbor", diagnostic_path,
+                            "--schema", ROOT.parent / "exports" / "said.cddl",
+                            "--rule", "said-cbor",
+                        ],
+                        capture_output=True,
+                    )
+                    self.assertEqual(result.returncode == 0, expected, result.stderr)
+                    if not expected:
+                        self.assertEqual(result.stdout, b"")
+
     def test_cbor_data_object_example(self):
         draft = (ROOT.parent / "draft-ssmith-said.md").read_text(encoding="utf-8")
         section = draft.split("### CDDL and CBOR Data Object Example\n", 1)[1]

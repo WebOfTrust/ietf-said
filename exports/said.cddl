@@ -8,9 +8,8 @@ $said /= said-urn
 ; The URN payload is the CESR text defined by said-cesr.
 said-urn = $said-urn
 $said-urn /= "urn:said:" .cat said-cesr
-; CBOR can carry a CESR representation or an algorithm/digest tuple.
+; CBOR uses an algorithm/digest tuple.
 said-cbor = $said-cbor
-$said-cbor /= said-cesr
 $said-cbor /= said-alg-digest
 
 ; hash-alg-id is from the IANA Named Information Hash Algorithm Registry.
@@ -18,9 +17,8 @@ said-alg-digest = [
   hash-alg-id: int
   hash-value: bstr
 ]
-; JSON can carry CESR text or an algorithm/digest object.
+; JSON uses an algorithm/digest object.
 said-json = $said-json
-$said-json /= said-cesr
 $said-json /= said-json-alg-digest
 
 ; JSON uses a hash-algorithm name and a canonical unpadded base64url digest.

@@ -1,15 +1,8 @@
 {
   "definitions": {
     "said-json": {
-      "$comment": "JSON carries CESR text or an algorithm/digest object.",
-      "anyOf": [
-        {
-          "$ref": "#/definitions/said-cesr"
-        },
-        {
-          "$ref": "#/definitions/said-json-alg-digest"
-        }
-      ]
+      "$comment": "JSON carries an algorithm/digest object.",
+      "$ref": "#/definitions/said-json-alg-digest"
     },
     "said-json-alg-digest": {
       "$comment": "The digest is canonical unpadded base64url text.",

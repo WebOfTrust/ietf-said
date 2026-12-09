@@ -303,6 +303,8 @@ or explicit canonical sorting step establishes reproducibility.
 
 ### Example Python dict to JSON Serialization with SAID
 
+These JSON examples carry CESR SAIDs as strings; they do not use the
+`said-json` algorithm/digest object defined in Section 4.1.
 These examples include a `schema` field containing the `SAID` of the general-purpose schema for `SAID`-bearing objects shown below.
 It lets a consumer identify a baseline schema for the embedded identifier fields;
 an application profile can impose additional constraints on application-specific fields.
@@ -511,6 +513,9 @@ the following fragments define those alternatives in the order used to assemble 
 ### Root `said` Type
 
 The root fragment defines `said` as an extensible choice over the supported representations.
+The `said-cbor`, `said-json`, and `said-cesr` rules describe distinct value forms.
+An application that requires one particular form validates against the corresponding rule,
+instead of relying on the more general `said` choice.
 
 ~~~ cddl
 {::include cddl/said-root.cddl}
@@ -528,10 +533,11 @@ quotation marks used to represent text strings are not part of the resulting URN
 
 ### CBOR Representation
 
-The CBOR representation is either a CESR value or an array containing an integer hash algorithm identifier
-and a byte-string digest.
+The CBOR representation is an array containing an integer hash algorithm identifier and a byte-string digest.
 In the algorithm/digest array, the identifier MUST be a numeric suite ID from the
 Named Information Hash Algorithm Registry defined by [RFC6920].
+The CDDL checks the array's value types but not whether the identifier is registered,
+the digest length, or the relationship between the digest and its preimage.
 
 ~~~ cddl
 {::include cddl/said-cbor.cddl}
@@ -539,8 +545,7 @@ Named Information Hash Algorithm Registry defined by [RFC6920].
 
 ### JSON Representation
 
-The JSON representation is either a CESR value or an object containing a textual hash algorithm identifier
-and a canonical unpadded base64url digest.
+The JSON representation is an object containing a textual hash algorithm identifier and a canonical unpadded base64url digest.
 In the algorithm/digest object, the algorithm identifier MUST be a hash name string from the
 Named Information Hash Algorithm Registry defined by [RFC6920].
 The schema checks the encoding syntax, not the digest length or the relationship
@@ -569,7 +574,7 @@ The fragments are combined by adding their `definitions` to the root schema's `d
 
 ### Root `said` Schema
 
-The root schema selects either a JSON representation or a URN representation.
+The root schema selects a JSON object, CESR string, or URN representation.
 
 ~~~ json
 {::include jsons/said-root.json}
@@ -586,8 +591,8 @@ It does not by itself validate CESR padding or the digest's relationship to its 
 
 ### JSON Object Representation Schema
 
-The JSON schema accepts a CESR string or an object containing a hash algorithm identifier
-and a base64url digest string.
+The JSON object schema accepts an object containing a hash algorithm identifier
+and a canonical unpadded base64url digest string.
 
 ~~~ json
 {::include jsons/said-json.json}

@@ -13,6 +13,9 @@
           "$ref": "#/definitions/said-json"
         },
         {
+          "$ref": "#/definitions/said-cesr"
+        },
+        {
           "$ref": "#/definitions/said-urn"
         }
       ]

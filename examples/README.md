@@ -27,8 +27,9 @@ can also be valid base64url, so this syntax check alone cannot determine
 whether the decoded bytes are the intended digest.
 
 The separate `*-text.json` files in [cesr/](cesr/) are JSON string instances
-containing the resulting CESR values, used to exercise the schema's CESR-text
-alternative. They are not the algorithm/digest inputs to `json2cesr`.
+containing the resulting CESR values, used to exercise the standalone
+`said-cesr` rule. They are not the algorithm/digest inputs to `json2cesr` or
+the `said-json` representation.
 
 The `said-cesr` schema also accepts BLAKE3-256 (`E`) and BLAKE3-512 (`0D`)
 primitives. Tests exercise both encodings with fixed digest vectors.
@@ -110,7 +111,7 @@ notation for a two-element array:
 - The byte string is the raw 32-byte SHA-256 digest of
   [common/preimage.data](common/preimage.data).
 
-It tests the `said-alg-digest` alternative in `said-cbor`. There is no
+It tests the `said-alg-digest` rule in `said-cbor`. There is no
 BLAKE2b-512 CBOR tuple example yet because its numeric IANA ID is not assigned.
 The draft also includes a self-referential CBOR object example with an embedded
 algorithm/digest tuple.
