@@ -38,30 +38,33 @@ entries. CESR support does not itself assign Named Information identifiers.
 
 ## Setup and checks
 
-Install `uv`, Python 3.14, `libsodium`, and the Ruby `cddl` executable first,
-then run `make tools` from the repository root. This installs
+Install `uv`, Python 3.14, `libsodium`, and the Ruby `cddl` and `cbor-diag`
+executables first, then run `make tools` from the repository root. This installs
 `schema-tools[cesr]` from commit
-`77c703e6318c8a500cd5543d7d4a052440ebae12` (release `v0.1.0a1`) into the dedicated
+`9e363531f94d493236a4e95987a2df940b332869` (release `v0.1.0a2`) into the dedicated
 `.tools/schema-tools` environment; it does not install into an activated venv.
 An existing environment without the repository's marker, or with an
 incompatible Python version, is not modified.
 The commit is pinned, but its transitive dependencies are not locked here.
 On macOS, `brew install libsodium` provides the library; the Makefiles use
 its Homebrew path when available. Elsewhere, ensure libsodium is discoverable.
-Install `cddl` separately, for example with `gem install cddl -v 0.12.14`.
+Install the Ruby tools separately, for example with
+`gem install cddl -v 0.12.14` and `gem install cbor-diag -v 0.9.7`.
 
 The examples also require OpenSSL, the `cddl` command, `diag2cbor.rb`,
 `cbor2pretty.rb`, and `jsonschema` for the Python selected by `PYTHON`
 (default `python3`).
 
 Run `make -C examples check` to generate the artifacts, test both CESR digests,
-and validate the JSON and CBOR examples. `make -C examples verify-cesr` checks
+and validate the JSON and CBOR examples. `validate-json.py` checks the JSON
+instances against JSON Schema; the example tests check cross-format consistency
+and digest/preimage relationships. `make -C examples verify-cesr` checks
 the existing files without regenerating them: it runs `cesr2pretty` on each
 wire file, compares the results of `json2cesr --said-json --schema ... --rule
 said-cesr` to the wire values, and checks their digests and representations
 against fixed vectors.
 Run `make -C examples inspect-cesr` to show the inspection output. The isolated
-environment provides `json2cesr` and `cesr2pretty` in `.tools/schema-tools/bin`;
+environment provides `diag2cbor`, `json2cesr`, and `cesr2pretty` in `.tools/schema-tools/bin`;
 when calling them directly on macOS, set `DYLD_LIBRARY_PATH` to the libsodium
 library directory if needed.
 
@@ -112,7 +115,16 @@ BLAKE2b-512 CBOR tuple example yet because its numeric IANA ID is not assigned.
 The draft also includes a self-referential CBOR object example with an embedded
 algorithm/digest tuple.
 
-The CBOR diagnostics are converted to CBOR and validated against a CDDL root
-that selects `said-cbor`.
+The generator uses `diag2cbor` from the pinned tools environment to convert the
+diagnostic notation and validate the resulting single CBOR item against the
+exported CDDL `said-alg-digest` rule before writing the binary file:
+
+```sh
+.tools/schema-tools/bin/diag2cbor examples/cbor/said-cbor-alg-digest.diag \
+  --schema exports/said.cddl --rule said-alg-digest -o output.cbor
+```
+
+This checks the structure, not the digest against its preimage; the example
+tests perform that check separately.
 Each CBOR output also gets a `.pretty` companion from `cbor2pretty.rb` for
-inspection; schema validation is performed against the binary `.cbor` file.
+inspection.

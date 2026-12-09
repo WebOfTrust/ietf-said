@@ -35,7 +35,7 @@ jobs:
           gem install cddl -v 0.12.14 --no-document
           python -m pip install jsonschema
 
-      - name: Install CESR tools
+      - name: Install schema tools
         run: make tools
 
       - name: Generate and verify examples

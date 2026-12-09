@@ -9,6 +9,7 @@ ROOT = Path(__file__).parent
 PREIMAGE = ROOT / "common" / "preimage.data"
 CDDL_SCHEMA = ROOT.parent / "exports" / "said.cddl"
 JSON2CESR = Path(sys.executable).parent / "json2cesr"
+DIAG2CBOR = Path(sys.executable).parent / "diag2cbor"
 
 
 def write_text(path: Path, text: str) -> None:
@@ -38,11 +39,20 @@ def encode_said_json(filename: str, algorithm: str, digest: bytes) -> str:
     ).stdout
 
 
-def write_cbor(filename: str, cbor: bytes) -> None:
-    (ROOT / "cbor" / f"{filename}.cbor").write_bytes(cbor)
+def write_cbor(filename: str, diagnostic: str) -> None:
+    diagnostic_path = ROOT / "cbor" / f"{filename}.diag"
+    cbor_path = ROOT / "cbor" / f"{filename}.cbor"
+    write_text(diagnostic_path, diagnostic)
+    subprocess.run(
+        [
+            DIAG2CBOR, diagnostic_path, "--schema", CDDL_SCHEMA,
+            "--rule", "said-alg-digest", "-o", cbor_path,
+        ],
+        check=True,
+    )
     pretty = subprocess.run(
         ["cbor2pretty.rb"],
-        input=cbor,
+        input=cbor_path.read_bytes(),
         check=True,
         stdout=subprocess.PIPE,
     ).stdout
@@ -71,14 +81,7 @@ def main() -> None:
         f"  h'{digest_hex}' / raw SHA-256 digest /\n"
         "]\n"
     )
-    write_text(ROOT / "cbor" / "said-cbor-alg-digest.diag", diagnostic)
-    cbor = subprocess.run(
-        ["diag2cbor.rb"],
-        input=diagnostic.encode("utf-8"),
-        check=True,
-        stdout=subprocess.PIPE,
-    ).stdout
-    write_cbor("said-cbor-alg-digest", cbor)
+    write_cbor("said-cbor-alg-digest", diagnostic)
 
     blake2b_digest = subprocess.run(
         ["openssl", "dgst", "-blake2b512", "-binary"],

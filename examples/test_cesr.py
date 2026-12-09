@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,23 @@ BIN = Path(sys.executable).parent
 
 
 class CesrDigestExamplesTest(unittest.TestCase):
+    def test_json_schema_validator_without_example_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "validate-json.py"
+            shutil.copyfile(ROOT / "validate-json.py", script)
+            schema = root / "schema.json"
+            instance = root / "instance.json"
+            schema.write_text('{"type": "string"}', encoding="utf-8")
+            for value, expected in (("valid", True), (42, False)):
+                with self.subTest(value=value):
+                    instance.write_text(json.dumps(value), encoding="utf-8")
+                    result = subprocess.run(
+                        [sys.executable, "-B", script, schema, instance],
+                        cwd=root, capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode == 0, expected, result.stderr)
+
     def test_said_urn_prefix_and_text(self):
         cesr = "IO3qr_Pxd0rSiIZzdwxtZAl-ORvDYtfW-zSYLd8O_RjL"
         cases = (
@@ -182,11 +200,26 @@ class CesrDigestExamplesTest(unittest.TestCase):
                     (ROOT / "urn" / f"{urn_name}.urn").read_text(),
                     f"urn:said:{cesr}\n",
                 )
+                self.assertEqual(
+                    json.loads((ROOT / "urn" / f"{urn_name}.json").read_text()),
+                    f"urn:said:{cesr}",
+                )
                 if code == MtrDex.SHA2_256:
+                    cbor_path = ROOT / "cbor" / "said-cbor-alg-digest.cbor"
                     self.assertEqual(
-                        cbor2.loads((ROOT / "cbor" / "said-cbor-alg-digest.cbor").read_bytes()),
+                        cbor2.loads(cbor_path.read_bytes()),
                         [1, digest],
                     )
+                    converted_cbor = subprocess.run(
+                        [
+                            BIN / "diag2cbor", ROOT / "cbor" / "said-cbor-alg-digest.diag",
+                            "--schema", ROOT.parent / "exports" / "said.cddl",
+                            "--rule", "said-alg-digest",
+                        ],
+                        capture_output=True,
+                    )
+                    self.assertEqual(converted_cbor.returncode, 0, converted_cbor.stderr)
+                    self.assertEqual(converted_cbor.stdout, cbor_path.read_bytes())
                 inspected = subprocess.run(
                     [BIN / "cesr2pretty", ROOT / "cesr" / f"{name}.cesr"],
                     capture_output=True, text=True,
@@ -210,39 +243,57 @@ class CesrDigestExamplesTest(unittest.TestCase):
         section, envelope = section.split("### COSE_Sign1 Envelope Structure\n", 1)
         diagnostics = re.findall(r"~~~ cbor-diag\n(.*?)\n~~~", section, re.DOTALL)
         self.assertEqual(len(diagnostics), 2)
-        objects = []
-        encodings = []
-        for diagnostic in diagnostics:
-            encoded = subprocess.run(
-                ["diag2cbor.rb"], input=diagnostic.encode(), capture_output=True,
-            )
-            self.assertEqual(encoded.returncode, 0, encoded.stderr)
-            encodings.append(encoded.stdout)
-            objects.append(cbor2.loads(encoded.stdout))
-        placeholder, final = objects
-        self.assertEqual(placeholder["said"], [1, bytes(32)])
-        self.assertEqual(final["said"], [1, hashlib.sha256(encodings[0]).digest()])
-        self.assertEqual({**final, "said": placeholder["said"]}, placeholder)
-        self.assertEqual(list(final), list(placeholder))
-        self.assertEqual([cbor2.dumps(value) for value in objects], encodings)
-        self.assertIn(final["said"][1].hex(), section)
-        self.assertIn(hashlib.sha256(encodings[1]).hexdigest(), envelope)
-
         schema = re.search(r"~~~ cddl\n(.*?)\n~~~", section, re.DOTALL).group(1)
         with tempfile.TemporaryDirectory() as tmp:
             schema_path = Path(tmp) / "example.cddl"
+            diagnostic_path = Path(tmp) / "example.diag"
             example_path = Path(tmp) / "example.cbor"
             schema_path.write_text(
                 schema + "\n" + (ROOT.parent / "exports" / "said.cddl").read_text(),
                 encoding="utf-8",
             )
-            example_path.write_bytes(encodings[1])
+            encodings = []
+            for diagnostic in diagnostics:
+                diagnostic_path.write_text(diagnostic, encoding="utf-8")
+                result = subprocess.run(
+                    [
+                        BIN / "diag2cbor", diagnostic_path, "--schema", schema_path,
+                        "--rule", "said-example", "-o", example_path,
+                    ],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                encodings.append(example_path.read_bytes())
+
+        placeholder, final = [cbor2.loads(data) for data in encodings]
+        self.assertEqual(placeholder["said"], [1, bytes(32)])
+        self.assertEqual(final["said"], [1, hashlib.sha256(encodings[0]).digest()])
+        self.assertEqual({**final, "said": placeholder["said"]}, placeholder)
+        self.assertEqual(list(final), list(placeholder))
+        self.assertEqual([cbor2.dumps(value) for value in (placeholder, final)], encodings)
+        self.assertIn(final["said"][1].hex(), section)
+        self.assertIn(hashlib.sha256(encodings[1]).hexdigest(), envelope)
+
+    def test_cbor_generator_rejects_non_tuple_before_writing(self):
+        diagnostic = '"IO3qr_Pxd0rSiIZzdwxtZAl-ORvDYtfW-zSYLd8O_RjL"'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cbor").mkdir()
+            output = root / "cbor" / "example.cbor"
+            output.write_bytes(b"existing output")
             result = subprocess.run(
-                shlex.split(os.environ.get("CDDL", "cddl"))
-                + [schema_path, "validate", example_path],
-                capture_output=True, text=True,
+                [
+                    sys.executable, "-B", "-c",
+                    "import generate, pathlib, sys; "
+                    "generate.ROOT = pathlib.Path(sys.argv[1]); "
+                    "generate.write_cbor('example', sys.argv[2])",
+                    root, diagnostic,
+                ],
+                cwd=ROOT, capture_output=True, text=True,
             )
-            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("CDDL validation failed", result.stderr)
+            self.assertEqual(output.read_bytes(), b"existing output")
 
     def test_converter_rejects_mismatched_cddl_rule(self):
         with tempfile.TemporaryDirectory() as tmp:
