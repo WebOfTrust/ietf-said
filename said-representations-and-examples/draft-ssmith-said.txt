@@ -336,9 +336,11 @@ Table of Contents
 
 3.2.2.  Example Python dict to JSON Serialization with SAID
 
-   These examples include a schema field containing the SAID of the
-   general-purpose schema for SAID-bearing objects shown below.  It lets
-   a consumer identify a baseline schema for the embedded identifier
+   These JSON examples carry CESR SAIDs as strings; they do not use the
+   said-json algorithm/digest object defined in Section 4.1.  These
+   examples include a schema field containing the SAID of the general-
+   purpose schema for SAID-bearing objects shown below.  It lets a
+   consumer identify a baseline schema for the embedded identifier
    fields; an application profile can impose additional constraints on
    application-specific fields.  Including a schema field is a useful
    convention for schema discovery and validation, not a requirement of
@@ -542,7 +544,10 @@ Table of Contents
 4.1.1.  Root said Type
 
    The root fragment defines said as an extensible choice over the
-   supported representations.
+   supported representations.  The said-cbor, said-json, and said-cesr
+   rules describe distinct value forms.  An application that requires
+   one particular form validates against the corresponding rule, instead
+   of relying on the more general said choice.
 
    ; The shared type is extended by the supported representation profiles.
    said = $said
@@ -565,15 +570,16 @@ Table of Contents
 
 4.1.3.  CBOR Representation
 
-   The CBOR representation is either a CESR value or an array containing
-   an integer hash algorithm identifier and a byte-string digest.  In
-   the algorithm/digest array, the identifier MUST be a numeric suite ID
-   from the Named Information Hash Algorithm Registry defined by
-   [RFC6920].
+   The CBOR representation is an array containing an integer hash
+   algorithm identifier and a byte-string digest.  In the algorithm/
+   digest array, the identifier MUST be a numeric suite ID from the
+   Named Information Hash Algorithm Registry defined by [RFC6920].  The
+   CDDL checks the array's value types but not whether the identifier is
+   registered, the digest length, or the relationship between the digest
+   and its preimage.
 
-   ; CBOR can carry a CESR representation or an algorithm/digest tuple.
+   ; CBOR uses an algorithm/digest tuple.
    said-cbor = $said-cbor
-   $said-cbor /= said-cesr
    $said-cbor /= said-alg-digest
 
    ; hash-alg-id is from the IANA Named Information Hash Algorithm Registry.
@@ -584,18 +590,16 @@ Table of Contents
 
 4.1.4.  JSON Representation
 
-   The JSON representation is either a CESR value or an object
-   containing a textual hash algorithm identifier and a canonical
-   unpadded base64url digest.  In the algorithm/digest object, the
-   algorithm identifier MUST be a hash name string from the Named
-   Information Hash Algorithm Registry defined by [RFC6920].  The schema
-   checks the encoding syntax, not the digest length or the relationship
-   between the digest bytes and the named algorithm, or whether the name
-   is registered.
+   The JSON representation is an object containing a textual hash
+   algorithm identifier and a canonical unpadded base64url digest.  In
+   the algorithm/digest object, the algorithm identifier MUST be a hash
+   name string from the Named Information Hash Algorithm Registry
+   defined by [RFC6920].  The schema checks the encoding syntax, not the
+   digest length or the relationship between the digest bytes and the
+   named algorithm, or whether the name is registered.
 
-   ; JSON can carry CESR text or an algorithm/digest object.
+   ; JSON uses an algorithm/digest object.
    said-json = $said-json
-   $said-json /= said-cesr
    $said-json /= said-json-alg-digest
 
    ; JSON uses a hash-algorithm name and a canonical unpadded base64url digest.
@@ -641,7 +645,7 @@ Table of Contents
 
 4.2.1.  Root said Schema
 
-   The root schema selects either a JSON representation or a URN
+   The root schema selects a JSON object, CESR string, or URN
    representation.
 
    {
@@ -657,6 +661,9 @@ Table of Contents
          "anyOf": [
            {
              "$ref": "#/definitions/said-json"
+           },
+           {
+             "$ref": "#/definitions/said-cesr"
            },
            {
              "$ref": "#/definitions/said-urn"
@@ -684,21 +691,14 @@ Table of Contents
 
 4.2.3.  JSON Object Representation Schema
 
-   The JSON schema accepts a CESR string or an object containing a hash
-   algorithm identifier and a base64url digest string.
+   The JSON object schema accepts an object containing a hash algorithm
+   identifier and a canonical unpadded base64url digest string.
 
    {
      "definitions": {
        "said-json": {
-         "$comment": "JSON carries CESR text or an algorithm/digest object.",
-         "anyOf": [
-           {
-             "$ref": "#/definitions/said-cesr"
-           },
-           {
-             "$ref": "#/definitions/said-json-alg-digest"
-           }
-         ]
+         "$comment": "JSON carries an algorithm/digest object.",
+         "$ref": "#/definitions/said-json-alg-digest"
        },
        "said-json-alg-digest": {
          "$comment": "The digest is canonical unpadded base64url text.",
